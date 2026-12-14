@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Spider-Man 2D</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #111; overflow: hidden; font-family: sans-serif; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .btn {
+    position: fixed; bottom: 20px; width: 70px; height: 70px;
+    border-radius: 50%; background: rgba(255,255,255,0.15);
+    border: 2px solid rgba(255,255,255,0.4); color: #fff;
+    font-size: 24px; display: none; align-items: center; justify-content: center;
+    pointer-events: auto; user-select: none; -webkit-user-select: none;
+    touch-action: none; z-index: 20;
+  }
+  .btn:active { background: rgba(255,255,255,0.4); }
+  #left  { left: 20px; }
+  #right { left: 110px; }
+  #jump  { right: 20px; }
+  #web   { right: 110px; }
+  #punch { right: 65px; bottom: 100px; width: 60px; height: 60px; font-size: 18px; }
+  #hud {
+    position: fixed; top: 10px; left: 10px; color: #fff;
+    font-size: 18px; text-shadow: 1px 1px 3px #000; z-index: 20;
+  }
+  #msg {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    color: #fff; font-size: 28px; text-align: center; z-index: 30;
+    display: none; background: rgba(0,0,0,0.7); padding: 20px 40px; border-radius: 15px;
+  }
+  @media (pointer: coarse) {
+    .btn { display: flex; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">❤️ <span id="hp">100</span> | ⭐ <span id="score">0</span></div>
+<div id="msg"></div>
+
+<div class="btn" id="left">◀</div>
+<div class="btn" id="right">▶</div>
+<div class="btn" id="jump">▲</div>
+<div class="btn" id="web">🕸️</div>
+<div class="btn" id="punch">👊</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const keys = {};
+const touch = { left: false, right: false, jump: false, web: false, punch: false };
+
+const player = {
+  x: 100, y: H - 200, vx: 0, vy: 0,
+  w: 30, h: 50,
+  onGround: false,
+  hp: 100,
+  swinging: false,
+  webX: 0, webY: 0,
+  attackTimer: 0,
+  facing: 1
+};
+
+let score = 0;
+let gameOver = false;
+let platforms = [];
+
+function buildLevel() {
+  platforms = [
+    { x: 0, y: H - 80, w: W * 0.4, h: 80 },
+    { x: W * 0.5, y: H - 200, w: W * 0.3, h: 30 },
+    { x: W * 0.7, y: H - 350, w: W * 0.4, h: 30 },
+    { x: W * 0.2, y: H - 400, w: W * 0.25, h: 30 },
+    { x: 0, y: H - 550, w: W * 0.15, h: 30 },
+  ];
+}
+buildLevel();
+
+let enemies = [];
+let enemyTimer = 0;
+
+function spawnEnemy() {
+  enemies.push({
+    x: W + 50,
+    y: H - 80 - 45,
+    w: 30, h: 45,
+    hp: 30,
+    vx: -2,
+    attackCD: 0
+  });
+}
+
+document.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === ' ') e.preventDefault();
+});
+document.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function bindBtn(id, prop) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e => { e.preventDefault(); touch[prop] = true; });
+  el.addEventListener('touchend', e => { e.preventDefault(); touch[prop] = false; });
+  el.addEventListener('touchcancel', e => { touch[prop] = false; });
+  el.addEventListener('mousedown', () => touch[prop] = true);
+  el.addEventListener('mouseup', () => touch[prop] = false);
+  el.addEventListener('mouseleave', () => touch[prop] = false);
+}
+bindBtn('left', 'left');
+bindBtn('right', 'right');
+bindBtn('jump', 'jump');
+bindBtn('web', 'web');
+bindBtn('punch', 'punch');
+
+function inputLeft()  { return keys['a'] || keys['arrowleft'] || touch.left; }
+function inputRight() { return keys['d'] || keys['arrowright'] || touch.right; }
+function inputJump()  { return keys['w'] || keys['arrowup'] || keys[' '] || touch.jump; }
